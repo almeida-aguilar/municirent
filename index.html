@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MuniciRent - Alquiler de Espacios Municipales</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        :root {
+            --primary: #1e3a8a;
+            --secondary: #3b82f6;
+        }
+
+        body { 
+            font-family: 'Plus Jakarta Sans', sans-serif; 
+            scroll-behavior: smooth;
+        }
+
+        .custom-shadow {
+            box-shadow: 0 10px 25px -5px rgba(30, 58, 138, 0.1), 0 8px 10px -6px rgba(30, 58, 138, 0.1);
+        }
+
+        .map-container {
+            height: 450px;
+            width: 100%;
+            border-radius: 1rem;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .view-transition {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .hidden-view {
+            display: none !important;
+            opacity: 0;
+        }
+
+        /* Estilos para el scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+        /* Animación para el error del mapa */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        .error-shake { animation: shake 0.5s ease-in-out; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900">
+
+    <!-- VISTA DE LOGIN -->
+    <div id="login-view" class="min-h-screen flex items-center justify-center p-4 md:p-0">
+        <div class="max-w-5xl w-full bg-white md:h-[600px] rounded-[2rem] overflow-hidden flex custom-shadow view-transition">
+            
+            <!-- Columna de Arte/Info -->
+            <div class="hidden md:flex md:w-1/2 bg-blue-900 p-12 flex-col justify-between relative">
+                <div class="absolute top-0 right-0 p-8 opacity-10">
+                    <i data-lucide="building-2" class="w-64 h-64"></i>
+                </div>
+                <div class="relative z-10">
+                    <div class="flex items-center gap-2 mb-12">
+                        <div class="bg-blue-600 p-2 rounded-lg text-white">
+                            <i data-lucide="map-pin" class="w-6 h-6"></i>
+                        </div>
+                        <span class="text-xl font-bold tracking-tight text-white uppercase">MuniciRent</span>
+                    </div>
+                    <h1 class="text-4xl font-extrabold text-white leading-tight mb-6">
+                        Recuperando los <span class="text-blue-400">espacios públicos</span> para el ciudadano.
+                    </h1>
+                    <p class="text-blue-100/80 leading-relaxed text-lg">
+                        Inicia sesión para reservar losas deportivas, parques y auditorios de forma 100% digital y transparente.
+                    </p>
+                </div>
+                <div class="text-blue-300 text-sm flex items-center gap-2 font-medium">
+                    <i data-lucide="info" class="w-4 h-4"></i>
+                    Solo residentes con DNI verificado pueden acceder.
+                </div>
+            </div>
+
+            <!-- Formulario -->
+            <div class="w-full md:w-1/2 p-8 md:p-12 flex flex-col justify-center">
+                <div class="mb-10">
+                    <h2 class="text-2xl font-bold text-slate-800">Bienvenido</h2>
+                    <p class="text-slate-500">Ingresa tus credenciales municipales</p>
+                </div>
+
+                <div id="login-error" class="hidden-view mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm animate-pulse">
+                    <div class="flex items-center gap-2 font-bold">
+                        <i data-lucide="x-circle" class="w-4 h-4"></i>
+                        Error de acceso
+                    </div>
+                    <p class="mt-1">Usuario o contraseña incorrectos. Pruebe con admin/123.</p>
+                </div>
+
+                <form id="login-form" class="space-y-5">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Usuario / DNI</label>
+                        <div class="relative group">
+                            <i data-lucide="user" class="absolute left-3 top-3.5 w-5 h-5 text-slate-400 group-focus-within:text-blue-500 transition-colors"></i>
+                            <input type="text" id="username" required class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="Ej: 45789612">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Contraseña</label>
+                        <div class="relative group">
+                            <i data-lucide="lock" class="absolute left-3 top-3.5 w-5 h-5 text-slate-400 group-focus-within:text-blue-500 transition-colors"></i>
+                            <input type="password" id="password" required class="w-full pl-11 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all" placeholder="••••••••">
+                        </div>
+                    </div>
+                    <button type="submit" id="btn-login" class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold transition-all shadow-lg shadow-blue-200 flex items-center justify-center gap-2">
+                        <span>Entrar al Portal</span>
+                        <i data-lucide="arrow-right" class="w-5 h-5"></i>
+                    </button>
+                </form>
+
+                <div class="mt-8 text-center">
+                    <p class="text-slate-400 text-sm">¿No tienes cuenta? <a href="#" class="text-blue-600 font-bold hover:underline">Regístrate como vecino</a></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- VISTA DASHBOARD (PRINCIPAL) -->
+    <div id="dashboard-view" class="hidden-view min-h-screen flex flex-col md:flex-row view-transition">
+        
+        <!-- Sidebar -->
+        <aside class="w-full md:w-64 bg-white border-r border-slate-200 p-6 flex flex-col">
+            <div class="flex items-center gap-2 mb-10 px-2">
+                <i data-lucide="map-pin" class="text-blue-600 w-6 h-6"></i>
+                <span class="font-extrabold text-xl tracking-tighter text-blue-900">MuniciRent</span>
+            </div>
+
+            <nav class="flex-1 space-y-2">
+                <a href="#" class="flex items-center gap-3 p-3 bg-blue-50 text-blue-700 rounded-xl font-semibold border border-blue-100">
+                    <i data-lucide="layout-grid" class="w-5 h-5"></i> Dashboard
+                </a>
+                <a href="#" class="flex items-center gap-3 p-3 text-slate-500 hover:bg-slate-50 rounded-xl transition-colors">
+                    <i data-lucide="calendar" class="w-5 h-5"></i> Mis Reservas
+                </a>
+                <a href="#" class="flex items-center gap-3 p-3 text-slate-500 hover:bg-slate-50 rounded-xl transition-colors">
+                    <i data-lucide="credit-card" class="w-5 h-5"></i> Pagos
+                </a>
+                <a href="#" class="flex items-center gap-3 p-3 text-slate-500 hover:bg-slate-50 rounded-xl transition-colors">
+                    <i data-lucide="settings" class="w-5 h-5"></i> Configuración
+                </a>
+            </nav>
+
+            <div class="mt-auto pt-6 border-t border-slate-100">
+                <button onclick="logout()" class="flex items-center gap-3 w-full p-3 text-red-500 hover:bg-red-50 rounded-xl transition-colors font-medium">
+                    <i data-lucide="log-out" class="w-5 h-5"></i> Cerrar Sesión
+                </button>
+            </div>
+        </aside>
+
+        <!-- Contenido Principal -->
+        <main class="flex-1 p-4 md:p-8 overflow-y-auto">
+            <!-- Header -->
+            <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+                <div>
+                    <h1 class="text-2xl font-bold text-slate-800">Reserva de Espacios</h1>
+                    <p class="text-slate-500">Explora el mapa y elige el lugar para tu actividad.</p>
+                </div>
+                <div class="flex items-center gap-3 bg-white p-2 pr-5 rounded-full shadow-sm border border-slate-100">
+                    <div id="user-avatar" class="w-10 h-10 bg-blue-600 rounded-full flex items-center justify-center text-white font-bold">A</div>
+                    <div class="text-sm">
+                        <p id="user-name" class="font-bold text-slate-800">Admin</p>
+                        <p class="text-slate-400 text-xs">Vecino Verificado</p>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Grid de Contenido -->
+            <div class="grid grid-cols-1 xl:grid-cols-3 gap-8">
+                
+                <!-- Columna Mapa -->
+                <div class="xl:col-span-2 space-y-6">
+                    <div class="bg-white p-4 rounded-[1.5rem] shadow-sm border border-slate-200 overflow-hidden relative">
+                        <div class="flex justify-between items-center mb-4 px-2">
+                            <h3 class="font-bold flex items-center gap-2">
+                                <i data-lucide="map" class="w-5 h-5 text-blue-500"></i>
+                                Mapa en Tiempo Real
+                            </h3>
+                            <span id="map-status" class="text-xs bg-yellow-100 text-yellow-700 px-2 py-1 rounded-full font-bold uppercase tracking-widest">Cargando...</span>
+                        </div>
+                        <div id="map-wrapper" class="map-container bg-slate-100 border border-slate-100">
+                            <!-- Contenedor real para Google Maps -->
+                            <div id="map" class="w-full h-full"></div>
+                            
+                            <!-- Overlay de carga / Error -->
+                            <div id="map-overlay" class="absolute inset-0 z-10 bg-slate-100 flex items-center justify-center text-center p-8 transition-opacity duration-500">
+                                <div>
+                                    <div id="map-loader" class="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+                                    <div id="map-error-content" class="hidden">
+                                        <i data-lucide="alert-triangle" class="w-12 h-12 text-orange-500 mx-auto mb-4"></i>
+                                        <p class="text-slate-800 font-bold text-lg mb-2">Error de Conexión con el Mapa</p>
+                                        <p class="text-sm text-slate-500 max-w-xs mx-auto mb-6">
+                                            No se pudo cargar Google Maps (ApiProjectMapError). Por favor, verifique que la API esté habilitada en su consola.
+                                        </p>
+                                        <div class="flex flex-col gap-2">
+                                            <button onclick="location.reload()" class="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-bold shadow-md hover:bg-blue-700 transition-all">
+                                                Reintentar Carga
+                                            </button>
+                                            <p class="text-[10px] text-slate-400 mt-2 italic">Aún puedes seleccionar espacios en la lista lateral</p>
+                                        </div>
+                                    </div>
+                                    <p id="map-loading-text" class="text-slate-500 font-medium">Iniciando servicios de geolocalización...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Columna Listado -->
+                <div class="space-y-6">
+                    <div class="bg-white p-6 rounded-[1.5rem] shadow-sm border border-slate-200">
+                        <h3 class="font-bold mb-6 flex items-center gap-2">
+                            <i data-lucide="list" class="w-5 h-5 text-blue-500"></i>
+                            Espacios Cercanos
+                        </h3>
+                        
+                        <div id="spaces-list" class="space-y-4 max-h-[450px] overflow-y-auto pr-2">
+                            <!-- Los items se generan dinámicamente -->
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-900 p-6 rounded-[1.5rem] text-white relative overflow-hidden">
+                        <div class="relative z-10">
+                            <h4 class="font-bold text-lg mb-2">¿Necesitas ayuda?</h4>
+                            <p class="text-blue-200 text-sm mb-4">Chatea con nuestro asistente municipal sobre trámites de alquiler.</p>
+                            <button class="bg-white text-blue-900 px-4 py-2 rounded-lg text-sm font-bold hover:bg-blue-50 transition-colors">
+                                Abrir Chat
+                            </button>
+                        </div>
+                        <i data-lucide="message-square" class="absolute -bottom-4 -right-4 w-24 h-24 text-blue-800"></i>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Script de Google Maps con manejo de errores -->
+    <script>
+        // Función global para manejar fallos de carga del script
+        function gm_authFailure() {
+            console.error("Fallo de autenticación en Google Maps.");
+            handleMapError();
+        }
+
+        function handleMapError() {
+            const overlay = document.getElementById('map-overlay');
+            const loader = document.getElementById('map-loader');
+            const loadingText = document.getElementById('map-loading-text');
+            const errorContent = document.getElementById('map-error-content');
+            const status = document.getElementById('map-status');
+
+            if (overlay) {
+                overlay.style.opacity = '1';
+                overlay.classList.remove('pointer-events-none');
+                loader.classList.add('hidden');
+                loadingText.classList.add('hidden');
+                errorContent.classList.remove('hidden');
+                errorContent.classList.add('error-shake');
+            }
+            if (status) {
+                status.innerText = "Error API";
+                status.className = "text-xs bg-red-100 text-red-700 px-2 py-1 rounded-full font-bold uppercase tracking-widest";
+            }
+        }
+    </script>
+    <script src="https://maps.googleapis.com/maps/api/js?key=&callback=initMap" async defer onerror="handleMapError()"></script>
+
+    <!-- Scripts de la Aplicación -->
+    <script>
+        // --- CONFIGURACIÓN Y DATOS ---
+        let map;
+        let markers = [];
+        const SPACES = [
+            { id: 1, name: "Losa Deportiva El Olivar", type: "Deporte", lat: -12.0968, lng: -77.0358, price: "S/ 15.00/hr", icon: "volleyball" },
+            { id: 2, name: "Anfiteatro Parque de la Reserva", type: "Cultura", lat: -12.0711, lng: -77.0341, price: "S/ 50.00/hr", icon: "music" },
+            { id: 3, name: "Parque Kennedy - Espacio Central", type: "Social", lat: -12.1213, lng: -77.0294, price: "Gratis", icon: "users" },
+            { id: 4, name: "Polideportivo Limatambo", type: "Deporte", lat: -12.1025, lng: -77.0185, price: "S/ 20.00/hr", icon: "trophy" }
+        ];
+
+        const MOCK_USERS = [
+            { username: 'admin', password: '123', name: 'Admin Municipal', role: 'admin' },
+            { username: 'vecino', password: 'abc', name: 'Carlos Vecino', role: 'user' }
+        ];
+
+        // --- INICIALIZACIÓN ---
+        window.onload = () => {
+            lucide.createIcons();
+            renderSpacesList();
+            
+            // Timeout de seguridad: Si en 5 segundos no cargó el mapa, mostrar error
+            setTimeout(() => {
+                if (!map && !document.getElementById('map-error-content').classList.contains('hidden')) {
+                    // Ya se manejó el error
+                } else if (!map) {
+                    console.warn("El mapa está tardando demasiado en cargar...");
+                    handleMapError();
+                }
+            }, 6000);
+        };
+
+        // Función que llama Google Maps API al cargar con éxito
+        function initMap() {
+            try {
+                const lima = { lat: -12.0968, lng: -77.0358 };
+                map = new google.maps.Map(document.getElementById("map"), {
+                    zoom: 14,
+                    center: lima,
+                    styles: [
+                        { "featureType": "poi", "stylers": [{ "visibility": "off" }] }
+                    ],
+                    disableDefaultUI: true,
+                    zoomControl: true,
+                    mapTypeControl: false,
+                    streetViewControl: false
+                });
+
+                // Ocultar overlay
+                const overlay = document.getElementById('map-overlay');
+                overlay.style.opacity = '0';
+                setTimeout(() => overlay.classList.add('hidden-view'), 500);
+
+                const status = document.getElementById('map-status');
+                status.innerText = "En Vivo";
+                status.className = "text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full font-bold uppercase tracking-widest";
+
+                // Añadir marcadores
+                SPACES.forEach(space => {
+                    const marker = new google.maps.Marker({
+                        position: { lat: space.lat, lng: space.lng },
+                        map: map,
+                        title: space.name,
+                        animation: google.maps.Animation.DROP
+                    });
+
+                    const infoWindow = new google.maps.InfoWindow({
+                        content: `<div class="p-2 font-sans min-w-[150px]">
+                                    <h3 class="font-bold text-blue-900 text-sm">${space.name}</h3>
+                                    <p class="text-[10px] text-slate-500 uppercase font-bold">${space.type}</p>
+                                    <div class="flex justify-between items-center mt-2 border-t pt-2">
+                                        <span class="text-xs font-bold text-green-600">${space.price}</span>
+                                        <button class="bg-blue-600 text-white text-[10px] px-2 py-1 rounded font-bold">RESERVAR</button>
+                                    </div>
+                                  </div>`
+                    });
+
+                    marker.addListener("click", () => {
+                        infoWindow.open(map, marker);
+                    });
+
+                    markers.push({ id: space.id, marker });
+                });
+            } catch (e) {
+                console.error("Error durante initMap:", e);
+                handleMapError();
+            }
+        }
+
+        // --- LÓGICA DE LOGIN ---
+        const loginForm = document.getElementById('login-form');
+        const loginView = document.getElementById('login-view');
+        const dashboardView = document.getElementById('dashboard-view');
+        const btnLogin = document.getElementById('btn-login');
+
+        loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+
+            btnLogin.disabled = true;
+            btnLogin.innerHTML = `<div class="w-6 h-6 border-4 border-white border-t-transparent rounded-full animate-spin"></div>`;
+
+            setTimeout(() => {
+                const found = MOCK_USERS.find(user => user.username === u && user.password === p);
+                if (found) {
+                    document.getElementById('user-name').innerText = found.name;
+                    document.getElementById('user-avatar').innerText = found.name.charAt(0);
+                    
+                    loginView.classList.add('hidden-view');
+                    dashboardView.classList.remove('hidden-view');
+                    
+                    lucide.createIcons();
+                    if(map) google.maps.event.trigger(map, 'resize');
+                } else {
+                    document.getElementById('login-error').classList.remove('hidden-view');
+                    btnLogin.disabled = false;
+                    btnLogin.innerHTML = `<span>Entrar al Portal</span><i data-lucide="arrow-right" class="w-5 h-5"></i>`;
+                    lucide.createIcons();
+                }
+            }, 1000);
+        });
+
+        function logout() {
+            dashboardView.classList.add('hidden-view');
+            loginView.classList.remove('hidden-view');
+            loginForm.reset();
+            document.getElementById('login-error').classList.add('hidden-view');
+            btnLogin.disabled = false;
+            btnLogin.innerHTML = `<span>Entrar al Portal</span><i data-lucide="arrow-right" class="w-5 h-5"></i>`;
+            lucide.createIcons();
+        }
+
+        // --- UI DEL DASHBOARD ---
+        function renderSpacesList() {
+            const list = document.getElementById('spaces-list');
+            list.innerHTML = SPACES.map(space => `
+                <div onclick="focusSpace(${space.lat}, ${space.lng}, ${space.id})" 
+                     class="p-4 bg-slate-50 border border-slate-100 rounded-xl hover:border-blue-300 hover:bg-blue-50 transition-all cursor-pointer group shadow-sm">
+                    <div class="flex items-start gap-3">
+                        <div class="bg-white p-2 rounded-lg text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                            <i data-lucide="${space.icon}" class="w-5 h-5"></i>
+                        </div>
+                        <div class="flex-1">
+                            <h4 class="font-bold text-sm text-slate-800">${space.name}</h4>
+                            <p class="text-xs text-slate-500 mb-2">${space.type}</p>
+                            <div class="flex justify-between items-center">
+                                <span class="text-xs font-bold text-blue-600">${space.price}</span>
+                                <span class="text-[10px] text-slate-400 font-medium">Click para ubicar</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+            lucide.createIcons();
+        }
+
+        function focusSpace(lat, lng, id) {
+            if (!map) {
+                // Si el mapa falló, al menos mostramos un aviso visual en la lista
+                console.warn("El mapa no está disponible para navegar.");
+                return;
+            };
+            
+            map.setCenter({ lat, lng });
+            map.setZoom(17);
+            
+            const markerObj = markers.find(m => m.id === id);
+            if(markerObj) {
+                google.maps.event.trigger(markerObj.marker, 'click');
+                markerObj.marker.setAnimation(google.maps.Animation.BOUNCE);
+                setTimeout(() => markerObj.marker.setAnimation(null), 1500);
+            }
+        }
+    </script>
+</body>
+</html>
